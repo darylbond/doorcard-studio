@@ -158,7 +158,10 @@ function build(){
  scene.remove(child)
  }
  parts.forEach((part,i)=>{
- if(part.isEmpty()||part.status()!=='NoError')throw Error('Invalid mesh')
+ const label=['Base','Text','Symbol'][i]
+ const status=part.status()
+ if(status.value!==0)throw Error(label+' mesh failed (Manifold code '+status.value+')')
+ if(part.isEmpty())throw Error(label+' mesh is empty')
  const {vertProperties:v,triVerts:f}=part.getMesh()
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.BufferAttribute(v,3))
