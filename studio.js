@@ -95,7 +95,10 @@ function path(p){return p.map(row=>'M'+row.map(([x,y])=>x+','+(-y)).join('L')+'Z
 function build(){
  const objects=[]
  function keep(o){objects.push(o);return o}
- function section(p){return keep(new m.CrossSection(p,'NonZero'))}
+ function section(p){
+ if(!p.length)throw Error('No outlines found. Adjust the image threshold or try another font.')
+ return keep(new m.CrossSection(p,'NonZero'))
+ }
  function fit(shape,k,y){
  const {min,max}=shape.bounds()
  return keep(keep(shape.scale([k,k])).translate([-(min[0]+max[0])*k/2,y-(min[1]+max[1])*k/2]))
@@ -133,13 +136,13 @@ function build(){
  const n=rows.length,bottom=icon?-26:-54
  const k=Math.min(54/Math.max(...rows.map(t=>ctx.measureText(t).width)),22/150,(15-bottom-2.4*(n-1))/(150*n))
  if(!n||k*150<5)throw Error('Enter a short message')
- let text=section([])
+ let text=null
  rows.forEach((t,i)=>{
  ctx.clearRect(0,0,c.width,c.height)
  ctx.fillText(t,20,225)
  const row=fit(section(trace(c,128)),k,(15+bottom)/2+((n-1)/2-i)*(150*k+2.4))
- if(!keep(text.intersect(row)).isEmpty())throw Error('Text overlaps')
- text=keep(text.add(row))
+ if(text&&!keep(text.intersect(row)).isEmpty())throw Error('Text overlaps')
+ text=text?keep(text.add(row)):row
  })
  const all=icon?keep(text.add(icon)):text
  if(!keep(all.subtract(base)).isEmpty()||icon&&!keep(text.intersect(icon)).isEmpty())throw Error('Artwork outside print area')
