@@ -3,6 +3,14 @@ import {OrbitControls} from 'https://esm.sh/three@0.170.0/examples/jsm/controls/
 import init from 'https://cdn.jsdelivr.net/npm/manifold-3d@3.0.1/manifold.js'
 import {zipSync,strToU8} from 'https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js'
 const $=id=>document.getElementById(id)
+$('help').onclick=()=>{
+ $('guide').hidden=!$('guide').hidden
+ $('help').setAttribute('aria-expanded',String(!$('guide').hidden))
+}
+const pickers=[$('cardColor'),$('textColor'),$('symbolColor')]
+function palette(){
+ return '<basematerials id="1">'+pickers.map(input=>'<base name="'+input.value+'" displaycolor="'+input.value.toUpperCase()+'"/>').join('')+'</basematerials>'
+}
 const m=await init({locateFile:f=>'https://cdn.jsdelivr.net/npm/manifold-3d@3.0.1/'+f})
 m.setup()
 const [basePaths,symbol]=await fetch('template.json').then(r=>r.json())
@@ -19,8 +27,8 @@ new ResizeObserver(()=>{
  render.setSize(view.clientWidth,view.clientHeight)
  draw()
 }).observe(view)
-scene.add(new T.HemisphereLight(0xffffff,0xcccccc,2))
-const sun=new T.DirectionalLight(0xffffff,1.4)
+scene.add(new T.HemisphereLight(0xffffff,0xdce6ff,1.6))
+const sun=new T.DirectionalLight(0xffffff,1.7)
 sun.position.set(2,3,6)
 scene.add(sun)
 let img,timer,xml,revision=0
@@ -48,6 +56,14 @@ async function load(v){
  }catch{$('status').textContent='Try a local image file'}
 }
 document.oninput=e=>{
+ if(pickers.includes(e.target)){
+  for(const mesh of scene.children){
+   if(mesh.isMesh)mesh.material.color.set(pickers[mesh.userData.part].value)
+  }
+  draw()
+  return
+ }
+ if(e.target.id==='file')return
  if(e.target.id==='source')load(e.target.value)
  else update()
 }
@@ -149,8 +165,7 @@ function build(){
  function solid(shape,h){return keep(keep(shape.scale([s,s])).extrude(h))}
  const parts=[keep(keep(solid(base,2.4).translate([0,0,-2.4])).add(solid(keep(base.subtract(all)),.6))),solid(text,.6)]
  if(icon)parts.push(solid(icon,.6))
- const colors=['#FFF8E0','#153D41','#E43838']
- let resources='<basematerials id="1">'+colors.map(color=>'<base name="'+color+'" displaycolor="'+color+'"/>').join('')+'</basematerials>',components=''
+ let resources='',components=''
  if(Math.abs(parts.reduce((v,p)=>v+p.volume(),0)-base.area()*s*s*3)>.01)throw Error('Volume mismatch')
  for(const child of [...scene.children])if(child.isMesh){
  child.geometry.dispose()
@@ -166,7 +181,8 @@ function build(){
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.BufferAttribute(v,3))
  geo.setIndex(new T.BufferAttribute(f,1))
- const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({flatShading:true,color:colors[i]}))
+ const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({flatShading:true,color:pickers[i].value}))
+ mesh.userData.part=i
  mesh.scale.setScalar(1/s)
  scene.add(mesh)
  resources+='<object id="'+(i+2)+'" type="model" name="'+['Base','Text','Symbol'][i]+'" pid="1" pindex="'+i+'"><mesh><vertices>'
@@ -193,7 +209,7 @@ $('save').onclick=()=>{
  const bytes=zipSync({
  '[Content_Types].xml':strToU8('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>'),
  '_rels/.rels':strToU8('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel" Target="/3D/3dmodel.model"/></Relationships>'),
- '3D/3dmodel.model':strToU8(xml)
+ '3D/3dmodel.model':strToU8(xml.replace('<resources>','<resources>'+palette()))
  },{level:1})
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob([bytes]))
