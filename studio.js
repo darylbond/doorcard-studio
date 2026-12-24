@@ -1,4 +1,5 @@
 ﻿import * as T from 'three'
+import {SVGLoader} from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/SVGLoader.js'
 import {OrbitControls} from 'https://esm.sh/three@0.170.0/examples/jsm/controls/OrbitControls.js?external=three'
 import init from 'https://cdn.jsdelivr.net/npm/manifold-3d@3.0.1/manifold.js'
 import {zipSync,strToU8} from 'https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js'
@@ -13,6 +14,7 @@ function palette(){
 }
 const m=await init({locateFile:f=>'https://cdn.jsdelivr.net/npm/manifold-3d@3.0.1/'+f})
 m.setup()
+await ready()
 const [basePaths,symbol]=await fetch('template.json').then(r=>r.json())
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(35,1,.1,3000),render=new T.WebGLRenderer({alpha:true,antialias:true})
 const view=$('view')
@@ -108,6 +110,34 @@ function trace(c,cut,invert=false){
  return paths
 }
 function path(p){return p.map(row=>'M'+row.map(([x,y])=>x+','+(-y)).join('L')+'Z').join('')}
+// Keep the original cubic paths for SVG. Only the solid needs line segments.
+let lastTrace
+function vectorize(c,cut,invert){
+ const key=[revision,c.width,c.height,cut,invert].join(':')
+ if(lastTrace?.key===key)return lastTrace
+ const ctx=c.getContext('2d')
+ const frame=ctx.getImageData(0,0,c.width,c.height)
+ const data=frame.data
+ for(let i=0;i<data.length;i+=4){
+  const brightness=data[i]*.299+data[i+1]*.587+data[i+2]*.114
+  const foreground=data[i+3]>127 && (invert?brightness>=cut:brightness<cut)
+  data[i]=data[i+1]=data[i+2]=foreground?0:255
+  data[i+3]=255
+ }
+ ctx.putImageData(frame,0,0)
+ const svg=wrapStart()(data,c.width,c.height)
+ const {paths}=new SVGLoader().parse(svg)
+ const contours=[]
+ for(const path of paths){
+  for(const sub of path.subPaths){
+   const points=sub.getPoints(16).map(v=>[v.x,-v.y])
+   if(points.length>=3)contours.push(points)
+  }
+ }
+ if(!contours.length)throw Error('No symbol found. Adjust the threshold or trace light areas.')
+ lastTrace={key,svg,contours}
+ return lastTrace
+}
 function build(){
  const objects=[]
  function keep(o){objects.push(o);return o}
@@ -128,15 +158,16 @@ function build(){
  $('settings').hidden=$('art').value!=='Custom'
  if(!$('settings').hidden){
  if(!img)throw Error('Add an image')
- const ratio=+$('res').value/Math.max(img.width,img.height)
- c.width=Math.max(1,img.width*ratio)
- c.height=Math.max(1,img.height*ratio)
+ const ratio=Math.min(1,+$('res').value/Math.max(img.naturalWidth,img.naturalHeight))
+ c.width=Math.max(1,Math.round(img.naturalWidth*ratio))
+ c.height=Math.max(1,Math.round(img.naturalHeight*ratio))
  ctx.drawImage(img,0,0,c.width,c.height)
- const raw=section(trace(c,+$('cut').value,$('invert').checked))
+ const result=vectorize(c,+$('cut').value,$('invert').checked)
+ const raw=section(result.contours)
  if(raw.isEmpty())throw Error('Adjust threshold')
  const {min,max}=raw.bounds()
  icon=fit(raw,37.48/Math.max(max[0]-min[0],max[1]-min[1]),-48.87)
- $('trace').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+c.width+' '+c.height+'"><path fill-rule="evenodd" d="'+path(raw.toPolygons())+'"/></svg>')
+ $('trace').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(result.svg)
  }
  $('slice').style.display=icon?'block':'none'
  if(icon){
