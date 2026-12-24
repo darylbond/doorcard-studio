@@ -1,52 +1,122 @@
-﻿<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<!doctype html>
+<html lang="en-AU">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Doorcard Studio</title>
 <style>
-*{box-sizing:border-box}body{margin:0;color:#143e41;background:#faf9f5;font:15px system-ui;display:grid;grid-template-columns:360px 1fr}aside{padding:28px}h1{letter-spacing:-1.5px;margin:0 0 30px}label{display:block;font-weight:600;margin:16px 0 6px}input,textarea,select,button{width:100%;padding:11px;border:1px solid #ccd5ce;border-radius:9px;font:inherit;background:white;color:inherit}button{cursor:pointer;margin-top:8px}#save{background:#153d41;color:white;padding:16px;font-weight:bold}button:disabled{opacity:.45}main{position:sticky;top:0;height:100vh;background:radial-gradient(#c4cec9 1px,transparent 1px) 0 0/18px 18px,#e4ebe7;position:sticky}canvas{display:block}output{position:absolute;bottom:16px;left:5%;width:90%;text-align:center}small{display:block;margin:8px 0}#trace{max-height:90px;max-width:100%}@media(max-width:700px){body{display:flex;flex-direction:column}main{order:-1;height:42vh;z-index:1}}
-body{grid-template-columns:360px minmax(0,1fr)}
-aside,main{min-width:0}
-textarea{display:block;resize:vertical;max-width:100%;min-height:64px}
-main{background:radial-gradient(#ffffff19 1px,transparent 1px) 0 0/20px 20px,radial-gradient(ellipse at center,#45576b,#182331)}
-output{background:#101b29ed;color:white;border-radius:12px;padding:9px 12px;width:fit-content;max-width:90%;left:50%;transform:translateX(-50%);pointer-events:none}
-.heading{display:flex;align-items:center;gap:8px;margin:16px 0 6px}
-.heading label{margin:0}
-#help{width:23px;height:23px;border-radius:50%;padding:0;margin:0;background:#153d41;color:white;font-weight:bold}
-#guide{background:#e6efea;padding:12px 15px;margin-bottom:10px;border-radius:10px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
-#guide p{margin:0 0 10px}
-#guide p:last-child{margin:0}
-.palette{display:flex;gap:10px}
-.palette label{flex:1;font-size:14px}
-input[type=color]{display:block;margin-top:6px;padding:4px;height:40px;cursor:pointer}
-#source{margin-top:8px}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;display:grid;grid-template-columns:390px minmax(0,1fr);background:#fcfaf5;color:#163e42;font:15px/1.45 system-ui,sans-serif}
+aside{min-width:0;padding:24px 28px}
+h1,h2,p{margin:0}
+h1{font-size:28px;letter-spacing:-1.2px}
+h2{font-size:17px;display:flex;align-items:center;gap:9px;margin-bottom:12px}
+section{padding:18px 0;border-bottom:1px solid #dce2dc}
+b.step{display:grid;place-items:center;border-radius:50%;background:#d7eee5;width:27px;height:27px;font-size:14px}
+small,p{display:block;font-size:14px;color:#52686a}
+input,select,textarea,button{font:inherit;color:inherit;border-radius:10px;border:1px solid #bccbc7;background:white;padding:10px;width:100%;min-width:0}
+textarea{display:block;resize:vertical;max-width:100%;min-height:48px}
+button,summary,select,input[type=color]{cursor:pointer}
+button,summary{font-weight:650}
+button:hover{background:#e4f3ed}
+button:disabled{opacity:.5;cursor:default}
+.primary{background:#10665e;color:white;border-color:transparent;padding:13px}
+.primary:hover{background:#114844}
+.row,.palette{display:flex;align-items:center;gap:10px;margin-top:10px}
+.row>*{flex:1;min-width:0}
+.palette label{flex:1;font-weight:600;font-size:14px}
+input[type=color]{display:block;padding:4px;height:40px;margin-top:5px}
+input[type=checkbox]{width:auto}
+#help,#close{padding:0;width:26px;height:26px;border-radius:50%}
+#edit{border:1px dashed #478078;background:#edf7f2}
+#edit:hover{background:#d7eee5}
+details{margin:14px 0}
+details label{display:block;margin:10px 0}
+#slice{width:100%;height:145px;background:white}
+#save{margin:4px 0 8px}
+main{position:sticky;top:0;height:100dvh;min-width:0;overflow:hidden;background:radial-gradient(#ffffff19 1px,transparent 1px) 0 0/20px 20px,radial-gradient(ellipse,#45576b,#182331)}
+canvas{display:block}
+output{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:#101b29ed;color:white;padding:7px 14px;font-size:13px;width:max-content;max-width:95%;text-align:center;border-radius:14px;pointer-events:none}
+dialog{width:min(480px,94vw);max-height:92dvh;border:0;border-radius:20px;padding:24px;color:inherit;background:#fcfaf5}
+dialog::backdrop{background:#0b202cbf}
+#close{float:right}
+dialog h2{font-size:22px}
+dialog p,dialog textarea{margin:10px 0}
+#drop{text-align:center;border:2px dashed #93b6aa;border-radius:14px;padding:22px;background:#edf7f2}
+#drop button{width:auto;padding-inline:24px}
+#trace{display:block;width:100%;height:clamp(100px,25vh,220px);object-fit:contain;background:white;border-radius:12px;padding:10px}
+#problem{color:#a33122}
+#svgSave{border:none;background:transparent;text-decoration:underline;font-size:14px}
+input[type=range]{accent-color:#10665e;padding:0}
+@media(max-width:740px){
+ body{display:flex;flex-direction:column}
+ main{order:-1;height:36dvh;z-index:1}
+ aside{padding:14px 20px}
+ output{bottom:3px;font-size:11px;padding:3px 8px}
+ h1{font-size:23px}
+ section{padding:14px 0}
+}
 </style>
-<aside><h1>Doorcard Studio</h1>
-<label for=words>Message</label><textarea id=words>Welcome</textarea>
-<label for=font>Typeface</label><select id=font><option>Arial Black</option><option>Impact</option><option>Verdana</option><option>Georgia</option></select>
-<div class=heading><label for=art>Symbol</label><button id=help aria-label="Symbol help" aria-controls=guide aria-expanded=false>?</button></div>
-<div id=guide hidden>
-<p><b>Add a picture</b><br>Browse for a PNG, JPG or SVG, drag a file here, or paste a screenshot with Ctrl+V or ⌘V.</p>
-<p><b>Use the box below</b><br>Paste SVG code or a direct image link such as <code>https://example.org/star.png</code>. If the site blocks access, save the picture and browse for it.</p>
-<p><b>Turn a picture into an SVG</b><br>Try a black heart on white. The tracer outlines dark pixels and skips transparent areas. Raise Threshold to include lighter shades. For a white heart on black, tick Trace light areas.</p>
-<p>Potrace fits smooth curves to the outline. Start with Original detail. Choose a lower limit to simplify noisy images. Check the black preview, then download the SVG or use it directly on the card. Each trace uses one colour. Red in the slice preview shows what fits the line width. Pale pink marks detail that may disappear.</p>
-</div>
-<select id=art><option>Original</option><option>None</option><option>Custom</option></select>
-<textarea id=source placeholder="Paste SVG or image URL"></textarea>
-<small>Drop a file or paste a screenshot anywhere</small><input id=file type=file accept="image/*">
-<div id=settings hidden>
-<label>Threshold <input id=cut type=range max=255 value=150></label>
-<label>Detail <select id=res><option value="1024" selected>Original (up to 1024 px)</option><option>512</option><option>256</option><option>128</option></select></label>
-<label><input id=invert type=checkbox style="width:auto"> Trace light areas</label>
-<img id=trace><button id=svgSave>Download SVG</button></div>
-<label>Approximate slice · line width (mm)<select id=line><option>0.25</option><option selected>0.42</option><option>0.6</option><option>0.8</option></select></label><svg id=slice style="width:100%;height:160px;background:#fff8e0"></svg><small>Red shows estimated coverage. Pale pink shows lost detail.</small><label>Scale (%) <input id=size type=number min=10 max=400 value=100></label>
-<small id=dims></small>
+<aside>
+<h1>Doorcard Studio</h1>
+<p>Make a door hanger for your child.</p>
+<section>
+<h2><b class=step>1</b><label for=words>Add a name or message</label></h2>
+<textarea id=words rows=1 placeholder="Try Ella's room">Welcome</textarea>
+<div class=row><label for=font>Letter style</label><select id=font><option>Arial Black</option><option>Impact</option><option>Verdana</option><option>Georgia</option></select></div>
+</section>
+<section>
+<h2><b class=step>2</b><label for=art>Choose a picture</label><button id=help aria-label="How to add a picture">?</button></h2>
+<select id=art><option value=Original>Starter picture</option><option value=None>No picture</option><option id=custom value=Custom hidden>My picture</option></select>
+<div class=row><button id=edit>+ Add your own picture</button></div>
+</section>
+<section>
+<h2><b class=step>3</b>Pick your colours</h2>
 <div class=palette>
-<label>Card<input type=color id=cardColor value="#fff8e0"></label>
-<label>Text<input type=color id=textColor value="#153d41"></label>
-<label>Symbol<input type=color id=symbolColor value="#e43838"></label>
+<label>Hanger<input type=color id=cardColor value="#fff8e0"></label>
+<label>Letters<input type=color id=textColor value="#153d41"></label>
+<label id=pictureColour>Picture<input type=color id=symbolColor value="#e43838"></label>
 </div>
-<button id=save disabled>Download 3MF</button>
-<small>Print face down. Match the filaments to your selected colours in the slicer.</small></aside>
-<main id=view><output id=status>Loading geometry…</output></main>
+</section>
+<details><summary>Size &amp; 3D print settings</summary>
+<label>Scale (%) <input id=size type=number min=10 max=400 value=100></label>
+<small id=dims></small>
+<div id=coverage>
+<label>Printer line width (mm)<select id=line><option>0.25</option><option selected>0.42</option><option>0.6</option><option>0.8</option></select></label>
+<svg id=slice></svg><small>Red shows what should print. Pale pink details may disappear.</small>
+</div></details>
+<button class=primary id=save disabled>Download for 3D printing</button>
+<small>Share the 3MF file with whoever will print it. Print face down and match the filament colours in the slicer.</small>
+</aside>
+<main id=view><output id=status>Preparing your hanger...</output></main>
+<dialog id=wizard aria-labelledby=title>
+<button id=close aria-label="Cancel picture changes">&times;</button>
+<small id=progress></small><h2 id=title></h2>
+<div id=choose>
+<p>Try a simple drawing, like a black heart on white. We'll turn it into a single-colour picture for the hanger.</p>
+<div id=drop><button class=primary id=browse>Choose a picture</button>
+<input hidden id=file type=file accept="image/*">
+<p>Or drop a file here or paste a screenshot with Ctrl+V or Command+V.</p><small>PNG, JPG or SVG</small></div>
+<details><summary>Use a picture link or SVG code</summary>
+<textarea id=source aria-label="Picture link or SVG code" placeholder="https://example.org/star.png"></textarea>
+<button id=fromLink>Preview picture</button></details>
+</div>
+<div id=review hidden>
+<p>The black areas will use your picture colour. White areas will show the hanger underneath.</p>
+<img id=trace alt="Picture outline">
+<label for=cut>Adjust how much detail to keep</label>
+<input id=cut type=range max=255 value=150>
+<label><input id=invert type=checkbox> My picture is light on a dark background</label>
+<details><summary>Fine-tune the outline</summary>
+<label>Image resolution<select id=res><option value="1024">Original (up to 1024 px)</option><option>512</option><option>256</option><option>128</option></select></label>
+<p>Potrace turns the selected areas into smooth curves. Lower the resolution to simplify a busy picture.</p>
+<button id=svgSave>Download outline as SVG</button></details>
+</div>
+<p id=problem role=alert></p>
+<div class=row><button id=back>Cancel</button><button class=primary id=apply hidden>Use this picture</button></div>
+</dialog>
 <script type=importmap>{"imports":{"three":"https://esm.sh/three@0.170.0"}}</script>
 <script src="https://cdn.jsdelivr.net/npm/potrace-wasm@1.0.4/index.js"></script>
-<script type=module src="./studio.js?v=potrace1"></script>
+<script type=module src="./studio.js?v=guided1"></script>
 
+</html>

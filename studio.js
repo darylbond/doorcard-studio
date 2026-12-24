@@ -4,10 +4,6 @@ import {OrbitControls} from 'https://esm.sh/three@0.170.0/examples/jsm/controls/
 import init from 'https://cdn.jsdelivr.net/npm/manifold-3d@3.0.1/manifold.js'
 import {zipSync,strToU8} from 'https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js'
 const $=id=>document.getElementById(id)
-$('help').onclick=()=>{
- $('guide').hidden=!$('guide').hidden
- $('help').setAttribute('aria-expanded',String(!$('guide').hidden))
-}
 const pickers=[$('cardColor'),$('textColor'),$('symbolColor')]
 function palette(){
  return '<basematerials id="1">'+pickers.map(input=>'<base name="'+input.value+'" displaycolor="'+input.value.toUpperCase()+'"/>').join('')+'</basematerials>'
@@ -19,7 +15,7 @@ const [basePaths,symbol]=await fetch('template.json').then(r=>r.json())
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(35,1,.1,3000),render=new T.WebGLRenderer({alpha:true,antialias:true})
 const view=$('view')
 view.append(render.domElement)
-cam.position.set(24,0,285)
+cam.position.set(24,0,325)
 const orbit=new OrbitControls(cam,render.domElement)
 function draw(){render.render(scene,cam)}
 orbit.addEventListener('change',draw)
@@ -33,17 +29,88 @@ scene.add(new T.HemisphereLight(0xffffff,0xdce6ff,1.6))
 const sun=new T.DirectionalLight(0xffffff,1.7)
 sun.position.set(2,3,6)
 scene.add(sun)
-let img,timer,xml,revision=0
+let timer,xml,revision=0
 function update(){
  $('save').disabled=true
  clearTimeout(timer)
  timer=setTimeout(build,180)
 }
-async function load(v){
- const id=++revision
- img=null
+const wizard=$('wizard')
+let savedPicture,draft,outline,previewTimer
+function showStep(review){
+ $('choose').hidden=review
+ $('review').hidden=!review
+ $('apply').hidden=!review
+ $('progress').textContent=review?'Step 2 of 2':'Step 1 of 2'
+ $('title').textContent=review?'Check the outline':'Add a picture'
+ $('back').textContent=review?'Choose another':'Cancel'
+ $('problem').textContent=''
+ wizard.scrollTop=0
+}
+function refreshOutline(){
+ clearTimeout(previewTimer)
+ $('apply').disabled=$('svgSave').disabled=true
+ $('trace').removeAttribute('src')
+ try{
+  const canvas=document.createElement('canvas')
+  const ratio=Math.min(1,+$('res').value/Math.max(draft.naturalWidth,draft.naturalHeight))
+  canvas.width=Math.max(1,Math.round(draft.naturalWidth*ratio))
+  canvas.height=Math.max(1,Math.round(draft.naturalHeight*ratio))
+  canvas.getContext('2d').drawImage(draft,0,0,canvas.width,canvas.height)
+  outline=vectorize(canvas,+$('cut').value,$('invert').checked)
+  $('trace').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(outline.svg)
+  $('problem').textContent=''
+  $('apply').disabled=$('svgSave').disabled=false
+ }catch(error){
+  $('problem').textContent='Try moving the slider or changing the background option.'
+ }
+}
+function openPicture(){
+ wizard.showModal()
+ showStep(false)
+ $('source').value=''
+ $('file').value=''
+}
+$('help').onclick=openPicture
+$('edit').onclick=()=>{
+ openPicture()
+ if($('art').value==='Custom'){
+  draft=savedPicture.image
+  for(const field of ['cut','res'])$(field).value=savedPicture[field]
+  $('invert').checked=savedPicture.invert
+  revision++
+  showStep(true)
+  refreshOutline()
+ }
+}
+function cancelPicture(){
+ revision++
+ clearTimeout(previewTimer)
+ wizard.close()
+}
+wizard.oncancel=cancelPicture
+$('close').onclick=cancelPicture
+$('back').onclick=()=>{
+ if($('review').hidden)return cancelPicture()
+ clearTimeout(previewTimer)
+ $('file').value=''
+ showStep(false)
+}
+$('browse').onclick=()=>$('file').click()
+$('fromLink').onclick=()=>load($('source').value)
+$('apply').onclick=()=>{
+ savedPicture={image:draft,outline,cut:$('cut').value,res:$('res').value,invert:$('invert').checked}
+ $('custom').hidden=false
  $('art').value='Custom'
+ cancelPicture()
  update()
+}
+async function load(v){
+ if(!wizard.open)openPicture()
+ clearTimeout(previewTimer)
+ showStep(false)
+ const id=++revision
+ $('problem').textContent='Opening picture...'
  try{
  if(typeof v==='string'){
  v=v.trim()
@@ -54,8 +121,16 @@ async function load(v){
  const image=new Image()
  image.src=URL.createObjectURL(v)
  try{await image.decode()}finally{URL.revokeObjectURL(image.src)}
- if(id===revision){img=image;update()}
- }catch{$('status').textContent='Try a local image file'}
+ if(id!==revision)return
+ draft=image
+ $('cut').value=150
+ $('invert').checked=false
+ $('res').value=1024
+ showStep(true)
+ refreshOutline()
+ }catch{
+  if(id===revision)$('problem').textContent='Could not open that picture. Save it to your device and choose the file here.'
+ }
 }
 document.oninput=e=>{
  if(pickers.includes(e.target)){
@@ -65,11 +140,20 @@ document.oninput=e=>{
   draw()
   return
  }
- if(e.target.id==='file')return
- if(e.target.id==='source')load(e.target.value)
- else update()
+ if(wizard.contains(e.target)){
+  if(['cut','res','invert'].includes(e.target.id)){
+   $('apply').disabled=$('svgSave').disabled=true
+   clearTimeout(previewTimer)
+   previewTimer=setTimeout(refreshOutline,100)
+  }
+  return
+ }
+ update()
 }
-$('file').onchange=e=>load(e.target.files[0])
+$('file').onchange=e=>{
+ if(e.target.files.length)load(e.target.files[0])
+ e.target.value=''
+}
 document.ondragover=e=>e.preventDefault()
 document.ondrop=e=>{
  e.preventDefault()
@@ -155,19 +239,16 @@ function build(){
  $('dims').textContent=[60.71,148.73].map(n=>(n*s).toFixed(1)).join(' × ')+' mm · opening ≈ '+(40.8*s).toFixed(1)+' mm'
  const base=section(basePaths),c=document.createElement('canvas'),ctx=c.getContext('2d')
  let icon=$('art').value==='None'?null:section(symbol)
- $('settings').hidden=$('art').value!=='Custom'
- if(!$('settings').hidden){
- if(!img)throw Error('Add an image')
- const ratio=Math.min(1,+$('res').value/Math.max(img.naturalWidth,img.naturalHeight))
- c.width=Math.max(1,Math.round(img.naturalWidth*ratio))
- c.height=Math.max(1,Math.round(img.naturalHeight*ratio))
- ctx.drawImage(img,0,0,c.width,c.height)
- const result=vectorize(c,+$('cut').value,$('invert').checked)
+ const custom=$('art').value==='Custom'
+ $('edit').textContent=custom?'Edit or replace picture':'+ Add your own picture'
+ $('pictureColour').hidden=$('coverage').hidden=!icon
+ if(custom){
+ const result=savedPicture.outline
  const raw=section(result.contours)
  if(raw.isEmpty())throw Error('Adjust threshold')
  const {min,max}=raw.bounds()
  icon=fit(raw,37.48/Math.max(max[0]-min[0],max[1]-min[1]),-48.87)
- $('trace').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(result.svg)
+
  }
  $('slice').style.display=icon?'block':'none'
  if(icon){
@@ -182,7 +263,7 @@ function build(){
  const rows=$('words').value.split(/[|\n]/).map(t=>t.trim()).filter(Boolean)
  const n=rows.length,bottom=icon?-26:-54
  const k=Math.min(54/Math.max(...rows.map(t=>ctx.measureText(t).width)),22/150,(15-bottom-2.4*(n-1))/(150*n))
- if(!n||k*150<5)throw Error('Enter a short message')
+ if(!n||k*150<5)throw Error('Enter a name or a shorter message')
  let text=null
  rows.forEach((t,i)=>{
  ctx.clearRect(0,0,c.width,c.height)
@@ -225,7 +306,7 @@ function build(){
  })
  xml='<model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources>'+resources+'<object id="6" type="model"><components>'+components+'</components></object></resources><build><item objectid="6"/></build></model>'
  draw()
- $('status').textContent='Drag to rotate · Scroll to zoom'
+ $('status').textContent='Drag to turn · Scroll or pinch to zoom'
  $('save').disabled=false
  }catch(e){$('status').textContent=e.message;console.error(e)}
  finally{objects.reverse().forEach(o=>o.delete())}
